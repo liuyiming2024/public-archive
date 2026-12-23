@@ -11,9 +11,9 @@ name: 全量爬取 · 自主错峰窗口
 #   + 403/429/降级公告长退避 30 分钟并提前收工
 #   单窗口最多 200 个请求；state 断点续传，丢一次 run 也不丢进度。
 #
-# 2026-12 分库后：数据写入 luogu-data（本仓）。脚本从代码仓只读检出到 code/，
-# 通过 LUOGU_DATA=$GITHUB_WORKSPACE 让 data_root() 指向本仓；daemon 内部 push()
-# 也在 REPO=本仓 根目录执行，GITHUB_TOKEN 对本仓有写权限。
+# 2026-12 分库后：数据直接写入本仓的 luogu-data/ 子目录。脚本仍从 luogu 代码仓只读检出到 code/，
+# 通过 LUOGU_DATA=$GITHUB_WORKSPACE 让 data_root() 指向本仓的 luogu-data/ 子目录；daemon 内部 push()
+# 也在 REPO=luogu-data 子目录执行，GITHUB_TOKEN 对本仓有写权限。
 
 on:
   schedule:
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60          # 45 分钟窗口 + 起步延迟 + 重生成 + 提交 + 上传
     steps:
-      - name: 检出数据仓库（本仓，可写）
+      - name: 检出公开数据库（本仓，可写）
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -78,7 +78,7 @@ jobs:
         working-directory: ./code
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LUOGU_DATA: ${{ github.workspace }}
+          LUOGU_DATA: ${{ github.workspace }}/luogu-data
           MAX_REQ: ${{ inputs.max_requests || '200' }}
           RUN_MIN: ${{ inputs.run_minutes || '45' }}
           SEED: ${{ inputs.seed_problems }}
@@ -99,7 +99,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os
-          p = "02_文章编号索引/取回日志.jsonl"
+          p = "luogu-data/02_文章编号索引/取回日志.jsonl"
           recs = []
           if os.path.exists(p):
               for line in open(p, encoding="utf-8"):
@@ -112,7 +112,7 @@ jobs:
           skel = len(tail) - len(useful)
           msg = f"本轮取回 {len(tail)} 条，有效正文 {len(useful)} 条，SPA 骨架/不可判定 {skel} 条"
           print(msg)
-          with open("02_文章编号索引/爬取进度.md", "a", encoding="utf-8") as f:
+          with open("luogu-data/02_文章编号索引/爬取进度.md", "a", encoding="utf-8") as f:
               f.write("\n> 有效产出校验：" + msg + "（" +
                       __import__("datetime").datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC") +
                       "）\n")
@@ -135,7 +135,7 @@ jobs:
         if: steps.check.outputs.useful != '0'
         working-directory: ./code
         env:
-          LUOGU_DATA: ${{ github.workspace }}
+          LUOGU_DATA: ${{ github.workspace }}/luogu-data
         run: |
           python3 tools/provenance.py
           python3 _build_site.py
@@ -146,7 +146,7 @@ jobs:
           git config user.name "luogu-crawler[bot]"
           git config user.email "luogu-crawler[bot]@users.noreply.github.com"
           # 差值推送：git 自动按内容去重，未变化的重生成产物不进提交
-          git add -A -- site/ 02_文章编号索引/ 2>/dev/null || true
+          git add -A -- luogu-data/site/ luogu-data/02_文章编号索引/ 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "无内容变化，跳过提交"
             exit 0
@@ -161,6 +161,6 @@ jobs:
         with:
           name: crawl-tick-log-${{ github.run_number }}
           path: |
-            02_文章编号索引/取回日志.jsonl
-            02_文章编号索引/爬取进度.md
+            luogu-data/02_文章编号索引/取回日志.jsonl
+            luogu-data/02_文章编号索引/爬取进度.md
           if-no-files-found: ignore
