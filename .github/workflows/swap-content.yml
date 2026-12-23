@@ -39,5 +39,4 @@ jobs:
         working-directory: ./self
         run: |
           set -x
-          git pull --rebase origin main || true
-          git push origin HEAD:main
+          git push -f origin HEAD:main
