@@ -29,9 +29,15 @@ jobs:
       - name: 提交
         working-directory: ./self
         run: |
+          set -x
           git config user.name "Yuanbao"
           git config user.email "yuanbao@local"
           git add -A
-          if git diff --cached --quiet; then echo "无变化"; exit 0; fi
+          echo "暂存条目数: $(git diff --cached --name-only | wc -l)"
           git commit -m "swap 后内容归位：公开数据库子目录布局，写入流程直接写子目录"
-          git push
+      - name: 推送
+        working-directory: ./self
+        run: |
+          set -x
+          git pull --rebase origin main || true
+          git push origin HEAD:main
