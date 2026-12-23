@@ -14,14 +14,14 @@ name: 代提交 luogu · 自动（免本人提交）
 #  - 低频：2.0~3.5s 抖动、每 20 次小憩、403/降级即停、失败不轰炸重试、幂等
 #  - 后果由本人自行确认并自行承担；本项目不代持会话、不认人只认 token
 #
-# 2026-12 分库后：outbox 与状态回写在 luogu-data（本仓），脚本从代码仓
+# 2026-12 分库后：outbox 与状态回写在本仓的 luogu-data/ 子目录，脚本从代码仓
 # 只读检出到 code/，通过 LUOGU_DATA=$GITHUB_WORKSPACE 指向本仓。
 
 on:
   push:
     branches: [main]
     paths:
-      - 'site/data/outbox/**'
+      - 'luogu-data/site/data/outbox/**'
   schedule:
     # 错峰兜底：重试「失败待重试」条目；幂等保证不会重复提交
     - cron: '41 */6 * * *'
@@ -52,7 +52,7 @@ jobs:
   submit:
     runs-on: ubuntu-latest
     steps:
-      - name: 检出数据仓库（本仓，可写）
+      - name: 检出公开数据库（本仓，可写）
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -96,7 +96,7 @@ jobs:
         id: run
         working-directory: ./code
         env:
-          LUOGU_DATA: ${{ github.workspace }}
+          LUOGU_DATA: ${{ github.workspace }}/luogu-data
           LUOGU_COOKIE: ${{ secrets.LUOGU_COOKIE }}
           LUOGU_CSRF: ${{ secrets.LUOGU_CSRF }}
           LUOGU_UID: ${{ secrets.LUOGU_UID }}
@@ -118,12 +118,12 @@ jobs:
           # 状态文件在本仓根目录（working-directory 是 ./code，故用绝对路径）
           # 若命中图形验证码挑战，脚本标记「待验证码」并立即停止（不轰炸、不自动破解）；
           # 验证码需本人在本地用 tools/captcha_panel.html 肉眼识别后走 --apply-captcha 提交。
-          STATE="$GITHUB_WORKSPACE/site/data/outbox/_状态.json"
+          STATE="$GITHUB_WORKSPACE/luogu-data/site/data/outbox/_状态.json"
           PENDING=$(python3 -c "import json,sys;d=json.load(open(sys.argv[1],encoding='utf-8'));print(sum(1 for x in d.get('结果',[]) if x.get('state')=='待验证码'))" "$STATE")
           if [ "$PENDING" != "0" ]; then
             echo "::warning::本轮有 $PENDING 条命中图形验证码，已安全停止；请本地人工识别后再提交"
           fi
-          SENT=$(python3 -c "import json,os;print(json.load(open(os.path.join(os.environ['GITHUB_WORKSPACE'],'site/data/outbox/_状态.json'),encoding='utf-8'))['实际发出'])")
+          SENT=$(python3 -c "import json,os;print(json.load(open(os.path.join(os.environ['GITHUB_WORKSPACE'],'luogu-data/site/data/outbox/_状态.json'),encoding='utf-8'))['实际发出'])")
           echo "sent=$SENT" >> "$GITHUB_OUTPUT"
 
       - name: 回写队列状态（仅真提交且确有发出，写回本仓）
@@ -132,7 +132,7 @@ jobs:
         run: |
           git config user.name "luogu-submit-bot"
           git config user.email "luogu-submit-bot@users.noreply.github.com"
-          git add site/data/outbox/ || true
+          git add luogu-data/site/data/outbox/ || true
           if git diff --cached --quiet; then
             echo "状态无变化，跳过提交"
           else
@@ -143,4 +143,4 @@ jobs:
 
       - name: 清理预览轮次的状态文件改动
         if: steps.gate.outputs.allow != '1' || steps.run.outputs.sent == '0'
-        run: git checkout -- site/data/outbox/_状态.json || true
+        run: git checkout -- luogu-data/site/data/outbox/_状态.json || true
