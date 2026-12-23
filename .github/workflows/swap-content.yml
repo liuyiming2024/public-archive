@@ -1,0 +1,37 @@
+name: 一次性内容归位（swap 后）
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出自身（带配置项的实体）
+        uses: actions/checkout@v4
+        with:
+          path: self
+          fetch-depth: 1
+      - name: 检出旧实体上的公开数据库内容
+        uses: actions/checkout@v4
+        with:
+          repository: liuyiming2024/luogu-data
+          path: src
+          fetch-depth: 1
+      - name: 归位为子目录布局
+        run: |
+          cd self
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cd ../src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec cp -r {} ../self/ \;
+          cd ../self
+          rm -f .github/workflows/import-luogu-data.yml
+      - name: 提交
+        working-directory: ./self
+        run: |
+          git config user.name "Yuanbao"
+          git config user.email "yuanbao@local"
+          git add -A
+          if git diff --cached --quiet; then echo "无变化"; exit 0; fi
+          git commit -m "swap 后内容归位：公开数据库子目录布局，写入流程直接写子目录"
+          git push
