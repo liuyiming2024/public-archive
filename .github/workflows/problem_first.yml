@@ -93,8 +93,8 @@ jobs:
       - name: 提交（仅新增题面正文时才写回本仓）
         if: steps.get.outputs.new != '0' && steps.get.outputs.new != ''
         run: |
-          git config user.name "luogu-crawler[bot]"
-          git config user.email "luogu-crawler[bot]@users.noreply.github.com"
+          git config user.name "AI"
+          git config user.email "ai@users.noreply.github.com"
           if git diff --cached --quiet; then
             echo "无新增题面正文，跳过提交"
           else
