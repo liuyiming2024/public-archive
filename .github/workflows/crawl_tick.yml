@@ -143,8 +143,8 @@ jobs:
       - name: 提交取回结果（本仓署名与网页产物）
         if: steps.check.outputs.useful != '0'
         run: |
-          git config user.name "luogu-crawler[bot]"
-          git config user.email "luogu-crawler[bot]@users.noreply.github.com"
+          git config user.name "AI"
+          git config user.email "ai@users.noreply.github.com"
           # 差值推送：git 自动按内容去重，未变化的重生成产物不进提交
           git add -A -- luogu-data/site/ luogu-data/02_文章编号索引/ 2>/dev/null || true
           if git diff --cached --quiet; then
